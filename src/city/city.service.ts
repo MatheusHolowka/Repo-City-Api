@@ -5,9 +5,11 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import type { AppUser } from '../auth/auth.types.js';
 import { UserTokenService } from '../auth/user-token.service.js';
+import type { Env } from '../config/env.js';
 import { isUniqueViolation } from '../database/database.js';
 import type { PlotRow, Tier } from '../database/schema.js';
 import { GithubMetricsService } from '../github/github-metrics.service.js';
@@ -47,6 +49,7 @@ export class CityService {
     private readonly tokens: UserTokenService,
     private readonly github: GithubMetricsService,
     private readonly bus: EventEmitter2,
+    private readonly config: ConfigService<Env, true>,
   ) {}
 
   async snapshot(viewer: AppUser): Promise<{
@@ -92,7 +95,10 @@ export class CityService {
           'Repositórios privados ainda não entram na cidade compartilhada',
       });
     }
-    if (!metrics.viewerCanBuild) {
+    const reference = this.config
+      .get('REFERENCE_REPOSITORIES', { infer: true })
+      .includes(metrics.fullName.toLowerCase());
+    if (!metrics.viewerCanBuild && !reference) {
       throw new ForbiddenException({
         statusCode: 403,
         error: 'Forbidden',
