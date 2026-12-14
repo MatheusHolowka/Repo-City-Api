@@ -8,7 +8,7 @@ import {
   Post,
   Query,
 } from '@nestjs/common';
-import { CurrentUser } from '@nestjs/authentication';
+import { Authenticate, CurrentUser } from '@nestjs/authentication';
 import type { AppUser } from '../auth/auth.types.js';
 import { CityScoringService } from './city-scoring.service.js';
 import { CityService } from './city.service.js';
@@ -27,23 +27,30 @@ export class CityController {
     private readonly scoring: CityScoringService,
   ) {}
 
-  /** The whole shared city: every occupant's plots, plus the census. */
+  /**
+   * The whole shared city: every occupant's plots, plus the census. Reading
+   * is open to visitors who only want a peek; building needs a session.
+   */
+  @Authenticate({ optional: true })
   @Get()
-  snapshot(@CurrentUser() user: AppUser) {
+  snapshot(@CurrentUser() user: AppUser | null) {
     return this.city.snapshot(user);
   }
 
+  @Authenticate({ optional: true })
   @Get('census')
   census() {
     return this.city.census();
   }
 
   /** Weights and tier floors of the cityScore formula. */
+  @Authenticate({ optional: true })
   @Get('scoring')
   formula() {
     return this.scoring.formula();
   }
 
+  @Authenticate({ optional: true })
   @Get('events')
   events(@Query({ schema: eventsQuerySchema }) query: EventsQuery) {
     return this.city.events(query);
@@ -57,9 +64,10 @@ export class CityController {
     return this.city.createPlot(user, body.fullName);
   }
 
+  @Authenticate({ optional: true })
   @Get('plots/:id')
   plot(
-    @CurrentUser() user: AppUser,
+    @CurrentUser() user: AppUser | null,
     @Param('id', { schema: plotIdSchema }) id: number,
   ) {
     return this.city.plotDetail(id, user);
