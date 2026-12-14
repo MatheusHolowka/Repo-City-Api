@@ -2,6 +2,7 @@ import type {
   CityEventType,
   EventRow,
   PlotRow,
+  RuinRow,
   Tier,
 } from '../database/schema.js';
 import type { TopContributor } from '../github/github.types.js';
@@ -132,6 +133,31 @@ export function toPlotDto(
     grid: { x: row.gridX, y: row.gridY },
     createdAt: row.createdAt.toISOString(),
     lastSyncedAt: row.lastSyncedAt?.toISOString() ?? null,
+  };
+}
+
+/** A crater where a demolished plot stood, until a new building takes the cell. */
+export interface RuinDto {
+  id: number;
+  fullName: string;
+  builderUsername: string;
+  primaryLanguage: string | null;
+  primaryLanguageColor: string | null;
+  tier: string;
+  grid: { x: number; y: number };
+  demolishedAt: string;
+}
+
+export function toRuinDto(row: RuinRow): RuinDto {
+  return {
+    id: row.id,
+    fullName: row.fullName,
+    builderUsername: row.builderUsername,
+    primaryLanguage: row.primaryLanguage,
+    primaryLanguageColor: row.primaryLanguageColor,
+    tier: row.tier,
+    grid: { x: row.gridX, y: row.gridY },
+    demolishedAt: row.demolishedAt.toISOString(),
   };
 }
 

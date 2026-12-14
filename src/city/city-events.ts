@@ -1,5 +1,5 @@
 import type { PlotRow } from '../database/schema.js';
-import type { CityEventDto, PlotOwnerDto } from './city.dto.js';
+import type { CityEventDto, PlotOwnerDto, RuinDto } from './city.dto.js';
 
 /** In-process events (@nestjs/event-emitter) that the live stream relays to every connected occupant. */
 export const CityBusEvent = {
@@ -19,6 +19,8 @@ export interface PlotUpsertedPayload {
 export interface PlotRemovedPayload {
   plotId: number;
   ownerId: number;
+  /** The crater left on its cell. */
+  ruin: RuinDto;
 }
 
 export interface ActivityPayload {

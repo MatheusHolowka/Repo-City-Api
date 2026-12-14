@@ -15,10 +15,12 @@ import type { Database } from '../database/database.js';
 import {
   cityEvents,
   cityPlots,
+  cityRuins,
   users,
   type EventRow,
   type NewPlotRow,
   type PlotRow,
+  type RuinRow,
 } from '../database/schema.js';
 import type { PlotOwnerDto } from './city.dto.js';
 import type { NewCityEvent } from './plot-events.js';
@@ -119,6 +121,12 @@ export class CityRepository {
   ): Promise<{ plot: PlotRow; event: EventRow }> {
     return this.db.transaction(async (tx) => {
       const [plot] = await tx.insert(cityPlots).values(values).returning();
+      // A new building on a crater: the ruin is gone.
+      await tx
+        .delete(cityRuins)
+        .where(
+          and(eq(cityRuins.gridX, plot.gridX), eq(cityRuins.gridY, plot.gridY)),
+        );
       const [created] = await tx
         .insert(cityEvents)
         .values(toEventValues(plot.id, event))
@@ -161,13 +169,46 @@ export class CityRepository {
     });
   }
 
-  /** Deletes the plot only if `userId` owns it; its events go with it (cascade). */
-  async deleteOwnedPlot(id: number, userId: number): Promise<boolean> {
-    const deleted = await this.db
-      .delete(cityPlots)
-      .where(and(eq(cityPlots.id, id), eq(cityPlots.userId, userId)))
-      .returning({ id: cityPlots.id });
-    return deleted.length > 0;
+  /**
+   * Deletes the plot only if `userId` owns it; its events go with it (cascade).
+   * Leaves a ruin on its cell, returned; `undefined` when nothing was deleted.
+   */
+  async deleteOwnedPlot(
+    id: number,
+    userId: number,
+  ): Promise<RuinRow | undefined> {
+    return this.db.transaction(async (tx) => {
+      const [found] = await tx
+        .select({ plot: cityPlots, username: users.username })
+        .from(cityPlots)
+        .innerJoin(users, eq(users.id, cityPlots.userId))
+        .where(and(eq(cityPlots.id, id), eq(cityPlots.userId, userId)));
+      if (!found) return undefined;
+      await tx.delete(cityPlots).where(eq(cityPlots.id, id));
+      const ruin = {
+        gridX: found.plot.gridX,
+        gridY: found.plot.gridY,
+        fullName: found.plot.fullName,
+        builderUsername: found.username,
+        primaryLanguage: found.plot.primaryLanguage,
+        primaryLanguageColor: found.plot.primaryLanguageColor,
+        tier: found.plot.tier,
+        demolishedAt: new Date(),
+      };
+      const [row] = await tx
+        .insert(cityRuins)
+        .values(ruin)
+        .onConflictDoUpdate({
+          target: [cityRuins.gridX, cityRuins.gridY],
+          set: ruin,
+        })
+        .returning();
+      return row;
+    });
+  }
+
+  async allRuins(): Promise<RuinRow[]> {
+    return this.db.select().from(cityRuins).orderBy(cityRuins.id);
   }
 
   /** Newest first; `before` is the id cursor. One extra row tells whether there is a next page. */

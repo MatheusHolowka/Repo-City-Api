@@ -4,11 +4,21 @@ import type {
   AuthenticationEvents,
 } from '@nestjs/authentication';
 import { Subject } from 'rxjs';
-import type { PlotOwnerDto } from '../city/city.dto.js';
+import type { PlotOwnerDto, RuinDto } from '../city/city.dto.js';
 import type { PlotRow } from '../database/schema.js';
 import { CityStreamService } from './city-stream.service.js';
 
 const owner: PlotOwnerDto = { id: 1, username: 'alice', avatarUrl: null };
+const ruin: RuinDto = {
+  id: 1,
+  fullName: 'alice/old-repo',
+  builderUsername: 'alice',
+  primaryLanguage: 'Go',
+  primaryLanguageColor: '#00ADD8',
+  tier: 'small_house',
+  grid: { x: 1, y: 0 },
+  demolishedAt: '2026-12-14T12:00:00.000Z',
+};
 const plot = {
   id: 5,
   userId: 1,
@@ -65,10 +75,10 @@ describe('CityStreamService', () => {
       data: { plot: { id: 5, isMine: false } },
     });
 
-    service.onRemoved({ plotId: 5, ownerId: 1 });
+    service.onRemoved({ plotId: 5, ownerId: 1, ruin });
     expect(bob.received.at(-1)).toEqual({
       type: 'plot_removed',
-      data: { plotId: 5 },
+      data: { plotId: 5, ruin },
     });
     expect(service.connections).toBe(2);
   });
@@ -106,11 +116,11 @@ describe('CityStreamService', () => {
       owner,
       reason: 'synced',
     });
-    service.onRemoved({ plotId: 9, ownerId: 1 });
+    service.onRemoved({ plotId: 9, ownerId: 1, ruin });
     expect(stream.isCompleted()).toBe(false);
     expect(stream.received.at(-1)).toEqual({
       type: 'plot_removed',
-      data: { plotId: 9 },
+      data: { plotId: 9, ruin },
     });
   });
 
