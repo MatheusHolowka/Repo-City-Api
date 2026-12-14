@@ -91,10 +91,18 @@ describe('RepoCity API (e2e)', () => {
     await app.close();
   });
 
-  it('closes the city to anonymous visitors', async () => {
-    await http.get('/api/city').expect(401);
+  it('lets visitors peek, but keeps everything else behind a session', async () => {
+    await http.get('/api/city').expect(200);
+    await http.get('/api/city/census').expect(200);
+    await http.get('/api/city/scoring').expect(200);
+    await http.get('/api/city/events').expect(200);
     await http.get('/api/auth/me').expect(401);
     await http.get('/api/github/repos').expect(401);
+    await http
+      .post('/api/city/plots')
+      .set('Origin', 'http://localhost:4200')
+      .send({ fullName: 'alice/tiny' })
+      .expect(401);
   });
 
   it('starts the GitHub OAuth flow with state and PKCE', async () => {
@@ -227,6 +235,26 @@ describe('RepoCity API (e2e)', () => {
       occupants: 2,
       totalCommits: 30,
     });
+
+    // A visitor sees the same city, and nothing in it is theirs.
+    const peek = await http.get('/api/city').expect(200);
+    expect(
+      peek.body.plots.map((p: { fullName: string; isMine: boolean }) => [
+        p.fullName,
+        p.isMine,
+      ]),
+    ).toEqual([
+      ['alice/tiny', false],
+      ['bob/lib', false],
+    ]);
+    const detail = await http
+      .get(`/api/city/plots/${created.body.plot.id}`)
+      .expect(200);
+    expect(detail.body).toMatchObject({ fullName: 'bob/lib', isMine: false });
+    await http
+      .post(`/api/city/plots/${created.body.plot.id}/sync`)
+      .set('Origin', 'http://localhost:4200')
+      .expect(401);
   });
 
   it('syncs: new commits, a release and a tier upgrade become events', async () => {

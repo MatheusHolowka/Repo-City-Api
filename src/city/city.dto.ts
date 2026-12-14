@@ -79,7 +79,8 @@ export interface CityEventDto {
 export function toPlotDto(
   row: PlotRow,
   owner: PlotOwnerDto,
-  viewerId: number,
+  /** Null for a visitor without a session. */
+  viewerId: number | null,
 ): PlotDto {
   const score = computeCityScore(row);
   return {

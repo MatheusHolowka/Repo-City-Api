@@ -95,6 +95,11 @@ class SseReader {
     }
   }
 
+  /** Closes the connection, as a browser tab would. */
+  async cancel(): Promise<void> {
+    await this.reader.cancel();
+  }
+
   async until(event: string): Promise<SseMessage> {
     for (;;) {
       const message = await this.next();
@@ -138,7 +143,7 @@ describe('Real-time city (e2e)', () => {
       },
     });
 
-  const openStream = async (cookie: string) => {
+  const openStream = async (cookie?: string) => {
     const response = await api('/api/city/stream', { cookie });
     expect(response.status).toBe(200);
     expect(response.headers.get('content-type')).toMatch(/text\/event-stream/);
@@ -178,13 +183,12 @@ describe('Real-time city (e2e)', () => {
     await app.close();
   });
 
-  it('refuses the stream to anonymous visitors', async () => {
-    expect((await api('/api/city/stream')).status).toBe(401);
-  });
-
   it('broadcasts a new building and its commits to every occupant, live', async () => {
     const bobStream = await openStream(bob);
     expect((await bobStream.next())?.event).toBe('ready');
+    // A visitor who is only peeking watches the same city.
+    const visitorStream = await openStream();
+    expect((await visitorStream.next())?.event).toBe('ready');
 
     collect.mockResolvedValueOnce(metrics());
     const created = await api('/api/city/plots', {
@@ -204,6 +208,10 @@ describe('Real-time city (e2e)', () => {
     expect(await bobStream.until('activity')).toMatchObject({
       data: { type: 'plot_created', actorLogin: 'alice', plotId: plot.id },
     });
+    expect(await visitorStream.until('plot')).toMatchObject({
+      data: { plot: { id: plot.id, fullName: 'alice/live', isMine: false } },
+    });
+    await visitorStream.cancel();
 
     collect.mockResolvedValueOnce(
       metrics({

@@ -36,7 +36,8 @@ type BusMessage =
   | { kind: 'activity'; payload: ActivityPayload };
 
 export interface StreamViewer {
-  userId: number;
+  /** Null for a visitor who is only peeking. */
+  userId: number | null;
   /** The session the stream was opened with: signing it out ends the stream. */
   sessionId?: string;
 }
@@ -84,14 +85,14 @@ export class CityStreamService implements BeforeApplicationShutdown {
     viewer: StreamViewer,
     heartbeatMs = HEARTBEAT_MS,
   ): Observable<MessageEvent> {
+    const who = viewer.userId === null ? 'a visitor' : `user ${viewer.userId}`;
     this.open++;
-    this.logger.debug(
-      `stream opened (user ${viewer.userId}, ${this.open} open)`,
-    );
+    this.logger.debug(`stream opened (${who}, ${this.open} open)`);
 
     const signedOut = this.authEvents.events$.pipe(
       filter(
         (e) =>
+          viewer.userId !== null &&
           e.type === 'sign-out' &&
           e.userId === String(viewer.userId) &&
           (e.everywhere === true ||
@@ -128,9 +129,7 @@ export class CityStreamService implements BeforeApplicationShutdown {
       takeUntil(merge(signedOut, this.shutdown)),
       finalize(() => {
         this.open--;
-        this.logger.debug(
-          `stream closed (user ${viewer.userId}, ${this.open} open)`,
-        );
+        this.logger.debug(`stream closed (${who}, ${this.open} open)`);
       }),
     );
   }
@@ -143,7 +142,10 @@ export class CityStreamService implements BeforeApplicationShutdown {
   }
 }
 
-function toMessageEvent(message: BusMessage, viewerId: number): MessageEvent {
+function toMessageEvent(
+  message: BusMessage,
+  viewerId: number | null,
+): MessageEvent {
   switch (message.kind) {
     case 'upserted': {
       const { plot, owner, reason } = message.payload;

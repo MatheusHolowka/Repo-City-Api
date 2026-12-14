@@ -52,7 +52,8 @@ export class CityService {
     private readonly config: ConfigService<Env, true>,
   ) {}
 
-  async snapshot(viewer: AppUser): Promise<{
+  /** `viewer` is null for a visitor who is only peeking: nothing is theirs. */
+  async snapshot(viewer: AppUser | null): Promise<{
     plots: PlotDto[];
     census: Awaited<ReturnType<CityService['census']>>;
   }> {
@@ -61,17 +62,19 @@ export class CityService {
       this.census(),
     ]);
     return {
-      plots: rows.map(({ plot, owner }) => toPlotDto(plot, owner, viewer.id)),
+      plots: rows.map(({ plot, owner }) =>
+        toPlotDto(plot, owner, viewer?.id ?? null),
+      ),
       census,
     };
   }
 
-  async plotDetail(id: number, viewer: AppUser): Promise<PlotDetailDto> {
+  async plotDetail(id: number, viewer: AppUser | null): Promise<PlotDetailDto> {
     const found = await this.repo.findPlot(id);
     if (!found) throw new NotFoundException('Plot not found');
     const { items } = await this.repo.events(20, undefined, id);
     return {
-      ...toPlotDto(found.plot, found.owner, viewer.id),
+      ...toPlotDto(found.plot, found.owner, viewer?.id ?? null),
       scoreBreakdown: computeCityScore(found.plot).breakdown,
       recentEvents: items.map(({ event, plot }) => toEventDto(event, plot)),
     };
