@@ -338,12 +338,18 @@ describe('RepoCity API (e2e)', () => {
     ).toBe(true);
   });
 
-  it('demolishes a plot and frees its lot for the next one', async () => {
+  it('demolishes a plot, leaves a crater, and frees its lot for the next one', async () => {
     const { body } = await http
       .get('/api/city')
       .set('Cookie', alice)
       .expect(200);
-    const plotId = body.plots[0].id as number;
+    expect(body.ruins).toEqual([]);
+    const demolished = body.plots[0] as {
+      id: number;
+      fullName: string;
+      grid: { x: number; y: number };
+    };
+    const plotId = demolished.id;
     await http
       .delete(`/api/city/plots/${plotId}`)
       .set('Cookie', alice)
@@ -352,6 +358,16 @@ describe('RepoCity API (e2e)', () => {
       .get(`/api/city/plots/${plotId}`)
       .set('Cookie', alice)
       .expect(404);
+
+    // Everyone, visitors included, sees what stood there.
+    const after = await http.get('/api/city').expect(200);
+    expect(after.body.ruins).toEqual([
+      expect.objectContaining({
+        fullName: demolished.fullName,
+        builderUsername: 'alice',
+        grid: demolished.grid,
+      }),
+    ]);
 
     collect.mockResolvedValueOnce(
       metrics({
@@ -366,6 +382,9 @@ describe('RepoCity API (e2e)', () => {
       .send({ fullName: 'alice/again' })
       .expect(201);
     expect(rebuilt.body.plot.grid).toEqual({ x: 0, y: 0 });
+    // Built over: the crater is gone.
+    const rebuiltCity = await http.get('/api/city').expect(200);
+    expect(rebuiltCity.body.ruins).toEqual([]);
   });
 
   it('signs out', async () => {

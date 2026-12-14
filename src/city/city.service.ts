@@ -23,9 +23,11 @@ import { computeCityScore, TIERS } from './city-scoring.service.js';
 import {
   toEventDto,
   toPlotDto,
+  toRuinDto,
   type CityEventDto,
   type PlotDetailDto,
   type PlotDto,
+  type RuinDto,
 } from './city.dto.js';
 import { CityRepository } from './city.repository.js';
 import type { EventsQuery } from './city.schemas.js';
@@ -55,16 +57,19 @@ export class CityService {
   /** `viewer` is null for a visitor who is only peeking: nothing is theirs. */
   async snapshot(viewer: AppUser | null): Promise<{
     plots: PlotDto[];
+    ruins: RuinDto[];
     census: Awaited<ReturnType<CityService['census']>>;
   }> {
-    const [rows, census] = await Promise.all([
+    const [rows, ruins, census] = await Promise.all([
       this.repo.allPlots(),
+      this.repo.allRuins(),
       this.census(),
     ]);
     return {
       plots: rows.map(({ plot, owner }) =>
         toPlotDto(plot, owner, viewer?.id ?? null),
       ),
+      ruins: ruins.map(toRuinDto),
       census,
     };
   }
@@ -210,10 +215,12 @@ export class CityService {
   }
 
   async deletePlot(id: number, user: AppUser): Promise<void> {
-    if (await this.repo.deleteOwnedPlot(id, user.id)) {
+    const ruin = await this.repo.deleteOwnedPlot(id, user.id);
+    if (ruin) {
       this.bus.emit(CityBusEvent.PlotRemoved, {
         plotId: id,
         ownerId: user.id,
+        ruin: toRuinDto(ruin),
       } satisfies PlotRemovedPayload);
       return;
     }

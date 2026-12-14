@@ -49,7 +49,7 @@ export interface StreamViewer {
  * Messages (`event:` names):
  * - `ready`        once, on connect: re-fetch `/api/city` to close any gap.
  * - `plot`         `{ reason: 'created' | 'synced', plot: PlotDto }`
- * - `plot_removed` `{ plotId }`
+ * - `plot_removed` `{ plotId, ruin }`
  * - `activity`     `CityEventDto` (commit_burst, tier_upgraded, …)
  * - `ping`         heartbeat.
  */
@@ -155,7 +155,10 @@ function toMessageEvent(
       };
     }
     case 'removed':
-      return { type: 'plot_removed', data: { plotId: message.payload.plotId } };
+      return {
+        type: 'plot_removed',
+        data: { plotId: message.payload.plotId, ruin: message.payload.ruin },
+      };
     case 'activity':
       return { type: 'activity', data: message.payload.event };
   }

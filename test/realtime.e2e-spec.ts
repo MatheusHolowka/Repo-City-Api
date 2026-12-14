@@ -245,7 +245,9 @@ describe('Real-time city (e2e)', () => {
     await stream.until('ready');
     const { plots } = (await (
       await api('/api/city', { cookie: alice })
-    ).json()) as { plots: { id: number }[] };
+    ).json()) as {
+      plots: { id: number; fullName: string; grid: { x: number; y: number } }[];
+    };
 
     expect(
       (
@@ -255,9 +257,17 @@ describe('Real-time city (e2e)', () => {
         })
       ).status,
     ).toBe(204);
+    // With the crater it leaves, so every viewer can mark the spot.
     expect(await stream.until('plot_removed')).toEqual({
       event: 'plot_removed',
-      data: { plotId: plots[0].id },
+      data: {
+        plotId: plots[0].id,
+        ruin: expect.objectContaining({
+          fullName: plots[0].fullName,
+          builderUsername: 'alice',
+          grid: plots[0].grid,
+        }),
+      },
     });
   });
 

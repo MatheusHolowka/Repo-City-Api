@@ -84,6 +84,27 @@ export const cityPlots = sqliteTable(
   ],
 );
 
+/**
+ * Where a demolished plot stood: a crater that says which repository it was,
+ * until a new building takes the same cell.
+ */
+export const cityRuins = sqliteTable(
+  'city_ruins',
+  {
+    id: integer().primaryKey({ autoIncrement: true }),
+    gridX: integer().notNull(),
+    gridY: integer().notNull(),
+    fullName: text().notNull(),
+    /** RepoCity username of who had built it. */
+    builderUsername: text().notNull(),
+    primaryLanguage: text(),
+    primaryLanguageColor: text(),
+    tier: text().notNull(),
+    demolishedAt: createdAt(),
+  },
+  (t) => [uniqueIndex('city_ruins_grid_idx').on(t.gridX, t.gridY)],
+);
+
 export const cityEvents = sqliteTable(
   'city_events',
   {
@@ -150,5 +171,6 @@ export type UserRow = typeof users.$inferSelect;
 export type PlotRow = typeof cityPlots.$inferSelect;
 export type NewPlotRow = typeof cityPlots.$inferInsert;
 export type EventRow = typeof cityEvents.$inferSelect;
+export type RuinRow = typeof cityRuins.$inferSelect;
 export type Tier = PlotRow['tier'];
 export type CityEventType = EventRow['type'];
